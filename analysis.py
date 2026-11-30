@@ -14,11 +14,13 @@ DATA = Path(__file__).parent/'data'
 x = pd.read_csv(DATA/'replications.csv')
 result = {}
 
-# --- number of replications, formula (3.5): p = 20 sigma^2 / eps^2
+# --- number of replications, formula (3.5): p = 20 sigma^2 / eps^2;
+# sigma is estimated from the first 20 base replications
 base = x[x.plan == 'H20']
+first = base.sort_values('rep').head(20)
 need = {}
-for column, scale, eps in [('p_on', 100, .5), ('mean_w', 1, 1.)]:
-    sigma = base[column].std(ddof=1)*scale
+for column, scale, eps in [('p_on', 100, .5), ('mean_q', 1, .1), ('mean_w', 1, 1.)]:
+    sigma = first[column].std(ddof=1)*scale
     need[column] = dict(sigma=sigma, eps=eps, p=ceil(20*sigma**2/eps**2),
                         r=len(base))
 result['replications'] = need
