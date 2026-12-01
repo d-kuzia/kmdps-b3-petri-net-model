@@ -1,5 +1,3 @@
-"""Produce the raw data: verification cases, pilot trajectories and replications."""
-
 from dataclasses import replace
 from multiprocessing import Pool
 from pathlib import Path
@@ -8,8 +6,8 @@ from model import Settings, Relay
 
 OUT = Path(__file__).parent/'data'
 BASE = Settings()
-REPS = 25          # number of replications, formula (3.5), see analysis.py
-PILOTS = 6         # pilot trajectories for formula (3.1)
+REPS = 25
+PILOTS = 6
 PLANS = {f'H{h}': replace(BASE, high=h) for h in (10,15,18,20,22,23,24,25,26)}
 PLANS['band5'] = replace(BASE, band=5)
 PLANS['fast12'] = replace(BASE, fast=12)
@@ -39,7 +37,6 @@ def run_case(job):
 
 
 def run_pilot(j):
-    """Cumulative means y_i(t) on [0; t] for one trajectory, formula (3.2)."""
     seed = 17003 + 97*j
     m = Relay(replace(BASE, warm=0), seed)
     grid = [500*k for k in range(1, 441)]
@@ -58,10 +55,9 @@ def run_pilot(j):
 
 
 def state(m, t, marks, exits, stamps=None):
-    """Put the net into a prepared state: marking and planned exits."""
     for name, value in marks.items():
         m.P[name].mark = value
-    m.P['Q'].mark = m.length()          # place Q mirrors the queue in B
+    m.P['Q'].mark = m.length()
     for tr in m.net.transitions:
         tr.exits = list(exits.get(tr.name, []))
     if stamps:
@@ -73,8 +69,6 @@ def state(m, t, marks, exits, stamps=None):
 
 
 def warm_check(j):
-    """Reserve share of the base run after discarding 20 s and 113 s
-    (formula (3.1) gives 113 s for this response); window 200 s in both."""
     seed = seed_of('H20', j)
     late = replace(BASE, warm=113000, end=313000)
     return dict(rep=j+1, seed=seed, p_on_20=Relay(BASE, seed).run()['p_on'],
@@ -82,16 +76,12 @@ def warm_check(j):
 
 
 def route_check(j):
-    """Base run with a constant BC1 duration (25 ms instead of 25 +/- 3 ms):
-    the queues of the two routes, to find the cause of their difference."""
     seed = seed_of('H20', j)
     r = Relay(replace(BASE, jitter_bc=0), seed).run()
     return dict(rep=j+1, seed=seed, q1=r['q1'], q2=r['q2'])
 
 
 def verify():
-    # Simultaneous exits of c1 and c2 at 100 ms with 10 + 10 tokens in B and
-    # the reserve on: v1 starts with 15 ms, T_off fires, v2 starts with 25 ms.
     sim = Relay(BASE, 3303)
     state(sim, 100., dict(G=0, B1=10, B2=10, F_B=5, D1=0, D2=0, R0=0, R1=1),
           dict(g=[120.], c1=[100.], c2=[100.]), ([90.]*10, [90.]*10))
@@ -101,8 +91,6 @@ def verify():
     assert sim.length() == 18
     assert sim.P['R0'].mark == 1 and sim.fast_starts == 1 and sim.balance() == 0
 
-    # All 25 places of B hold route-1 packets; a route-2 packet with a free
-    # BC2 goes straight to the line through p2 and does not need F_B.
     full = Relay(BASE, 3303)
     state(full, 100., dict(G=0, B1=BASE.cap_b, F_B=0, D1=0, E2=0),
           dict(g=[120.], u2=[100.], c1=[110.]), ([90.]*BASE.cap_b, []))

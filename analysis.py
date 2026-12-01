@@ -1,7 +1,3 @@
-"""Statistical processing of the experiment (section 3.1.4 of the guide):
-transient period (3.1), number of replications (3.5), regression W(H),
-analysis of variance for the switching rule and chi-square test of the
-law of the waiting time distribution. Requires numpy and scipy."""
 from pathlib import Path
 from itertools import combinations
 from math import ceil
@@ -14,8 +10,6 @@ DATA = Path(__file__).parent/'data'
 x = pd.read_csv(DATA/'replications.csv')
 result = {}
 
-# --- number of replications, formula (3.5): p = 20 sigma^2 / eps^2;
-# sigma is estimated from the first 20 base replications
 base = x[x.plan == 'H20']
 first = base.sort_values('rep').head(20)
 need = {}
@@ -25,7 +19,6 @@ for column, scale, eps in [('p_on', 100, .5), ('mean_q', 1, .1), ('mean_w', 1, 1
                         r=len(base))
 result['replications'] = need
 
-# --- transient period, formula (3.1)
 pilot = pd.read_csv(DATA/'pilot.csv')
 transient = {}
 for column, scale, eps in [('reserve', 100, 1.), ('q', 1, .25), ('w', 1, 2.5)]:
@@ -37,13 +30,12 @@ for column, scale, eps in [('reserve', 100, 1.), ('q', 1, .25), ('w', 1, 2.5)]:
                              at20=float(spread.loc[20000]), last=float(spread.index.max()))
 result['transient'] = transient
 
-# --- regression W(H) for 10 <= H <= 24
 h = x[x.plan.str.match(r'^H\d+$')].copy()
 h['H'] = h.plan.str[1:].astype(int)
 levels = h[h.H <= 24].groupby('H').mean_w.mean()
 H, W = levels.index.values.astype(float), levels.values
 Xm = np.column_stack([np.ones_like(H), H])
-b = np.linalg.solve(Xm.T @ Xm, Xm.T @ W)                 # formula (3.9)
+b = np.linalg.solve(Xm.T @ Xm, Xm.T @ W)
 fit = Xm @ b
 r2 = 1 - ((W-fit)**2).sum()/((W-W.mean())**2).sum()
 lev25 = h.groupby('H').mean_w.mean()
@@ -53,7 +45,6 @@ result['regression'] = dict(b0=b[0], b1=b[1], R2=r2, R=np.sqrt(r2),
                             pred25=float(b[0]+25*b[1]), obs25=float(lev25[25]),
                             pred26=float(b[0]+26*b[1]), obs26=float(lev25[26]))
 
-# --- one-factor ANOVA: switching rule delta = 0 or 5 (D_F on q-1, D_R on q(p-1) degrees of freedom)
 anova = {}
 for column in ('switches_s', 'p_on', 'mean_w'):
     groups = [x[x.plan == p][column].values for p in ('H20', 'band5')]
@@ -67,8 +58,6 @@ for column in ('switches_s', 'p_on', 'mean_w'):
                          df=(q-1, q*(p-1)), pvalue=stats.f.sf(F, q-1, q*(p-1)))
 result['anova'] = anova
 
-# --- the two rules use the same seeds in every replication, so the samples
-# are paired: t-test on 25 differences (equivalent to ANOVA with blocks)
 paired = {}
 for column in ('switches_s', 'p_on', 'mean_w'):
     a0 = x[x.plan == 'H20'].set_index('rep')[column]
@@ -80,7 +69,6 @@ for column in ('switches_s', 'p_on', 'mean_w'):
                           pvalue=2*stats.t.sf(abs(t), len(d)-1))
 result['paired'] = paired
 
-# --- warm-up check for the reserve share: 20 s versus 113 s (same window)
 warm = DATA/'warmup-check.csv'
 if warm.exists():
     wc = pd.read_csv(warm)
@@ -91,8 +79,6 @@ if warm.exists():
                             half=stats.t.ppf(.975, len(d)-1)*d.std(ddof=1)/np.sqrt(len(d)),
                             r=len(d))
 
-# --- queue length in B: time-weighted mean, deviation (formula (3.3)),
-# smallest and largest length met in the observation windows of the base runs
 dist = pd.read_csv(DATA/'distribution.csv')
 share = dist.groupby('n').p.mean()
 mq = (share*share.index).sum()
@@ -100,7 +86,6 @@ met = share[share > 0].index
 result['queue'] = dict(mean=mq, sd=float(np.sqrt((share*(share.index - mq)**2).sum())),
                        min=int(met.min()), max=int(met.max()))
 
-# --- queues of the two routes: is the difference systematic and what causes it
 routes = {}
 for plan in ('H20', 'confirm20'):
     g = x[x.plan == plan]
@@ -112,7 +97,6 @@ if rc.exists():
                                   longer1=int((g.q1 > g.q2).sum()))
 result['routes'] = routes
 
-# --- chi-square test of the waiting time law
 s = pd.read_csv(DATA/'wait-sample.csv')
 w = s.wait.values
 n = len(w)
@@ -125,10 +109,6 @@ N_SIM = 100000
 
 
 def chi2_test(v, law):
-    """Chi-square goodness of fit with the parameters estimated from v:
-    uniform law on [min; max] (every observation must lie inside the support)
-    or normal law with the sample mean and deviation; k equal intervals on
-    [0; max], sparse classes merged so that every expected count is >= 5."""
     m = len(v)
     lo, hi = v.min(), v.max()
     if law == 'uniform':
@@ -168,11 +148,6 @@ def chi2_test(v, law):
 lo, hi = w.min(), w.max()
 sd = w.std(ddof=1)
 tests = {law: chi2_test(w, law) for law in ('uniform', 'normal')}
-# the bounds and the intervals come from the same sample, so the table
-# distribution with df = classes - 1 - 2 is only an approximation; the
-# p-value of the uniform hypothesis is checked by simulation: N_SIM uniform
-# samples of the same size, each passed through exactly the same procedure
-# (the normal hypothesis is rejected by a factor of eight, no check needed)
 rng = np.random.default_rng(20261125)
 for law, t in tests.items():
     if law != 'uniform':
@@ -182,7 +157,6 @@ for law, t in tests.items():
     t.update(n_sim=N_SIM, exceed=int((sim >= t['chi2']).sum()),
              p_mc=((sim >= t['chi2']).sum() + 1)/(N_SIM + 1),
              crit_mc=float(np.quantile(sim, .95)), sim_mean=float(sim.mean()))
-# the same hypotheses separately for each route
 by_route = {}
 for route, g in s.groupby('route'):
     v = g.wait.values
@@ -199,7 +173,6 @@ result['chi2'] = dict(n=n, zeros=int((w == 0).sum()), by_route=by_route, thin=in
                       min=lo, max=hi, lag1_mean=float(np.mean(lag1)),
                       lag1_max=float(np.max(np.abs(lag1))), tests=tests)
 
-# --- point estimates with Student intervals for the base regime
 t975 = stats.t.ppf(.975, len(base)-1)
 est = {}
 for column in ('p_on', 'mean_q', 'mean_w', 'rate', 'switches_s', 'fast_share', 'q1', 'q2'):

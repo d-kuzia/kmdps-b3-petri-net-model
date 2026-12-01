@@ -1,4 +1,3 @@
-"""Rebuild report illustrations from experiment.py outputs (matplotlib, pandas)."""
 from pathlib import Path
 from dataclasses import replace
 import numpy as np
@@ -40,14 +39,8 @@ for y in (1,-1):
     wire(a,8.42,y,9.1,0)
 a.text(6,0,'Разом 25 місць',ha='center',size=9)
 save(f,'system')
-# Petri net drawings in the notation of table 3.2 and figure 3.2 of the guide:
-# a circle is a place (the number inside is the marking, the name is above),
-# a rounded bar is a transition with the event name above and, below it, the
-# delay d and the pair "r, b" (numbers as in the program, with a decimal
-# point); a dashed arrow is an informational arc, which needs k tokens in its
-# place but does not remove them.
 PR, TW, TH = .33, .11, .37
-FN, FP, FK, FT = 14, 11.5, 12, 12   # font sizes: place names, parameters, multiplicities, events
+FN, FP, FK, FT = 14, 11.5, 12, 12
 
 
 class Sketch:
@@ -115,7 +108,6 @@ class Sketch:
                               arrowstyle='-|>', mutation_scale=11, color='black',
                               lw=.95, shrinkA=0, shrinkB=0))
         if k:
-            # multiplicity of the arc written beside it
             j = int(i0 + (i1-i0)*kpos)
             dx, dy = xs[j+3]-xs[j-3], ys[j+3]-ys[j-3]
             n = np.hypot(dx, dy)
@@ -125,12 +117,10 @@ class Sketch:
 
 
 def ev(word, m, sub=''):
-    """Event name in words with the short name of the transition in brackets."""
     return f'{word} ({nm(m, sub)})'
 
 
 def nm(m, sub=''):
-    """Upright name with an optional subscript, as on figure 3.2 of the guide."""
     m = m if m.startswith('\\') else rf'\mathrm{{{m}}}'
     if not sub:
         return f'${m}$'
@@ -138,15 +128,12 @@ def nm(m, sub=''):
     return f'${m}_{{{sub}}}$'
 
 
-# The Petri net schemes use the serif face of the report text (Times New Roman
-# metrics), as figure 3.2 of the guide does; the charts keep the sans face.
 SANS = {k: plt.rcParams[k] for k in ('font.family', 'mathtext.fontset', 'mathtext.rm',
                                      'mathtext.it', 'mathtext.bf', 'mathtext.fallback')}
 plt.rcParams.update({'font.family': 'Liberation Serif', 'mathtext.fontset': 'custom',
                      'mathtext.rm': 'Liberation Serif', 'mathtext.it': 'Liberation Serif:italic',
                      'mathtext.bf': 'Liberation Serif:bold', 'mathtext.fallback': 'stix'})
 
-# Fig. 2.1: generator, buffer A and line AB_i
 f, a = plt.subplots(figsize=(10.4, 3.25))
 s = Sketch(a)
 s.place('G', -1.8, 0, nm('G'), 1)
@@ -171,7 +158,6 @@ s.arc('g', 'G', bend=.2)
 a.set(xlim=(-2.4, 13.6), ylim=(-1.3, 3.55))
 save(f, 'petri_a')
 
-# Fig. 2.2: buffer B, line BC_i (top) and the reserve controller (bottom)
 f, (a, b) = plt.subplots(2, 1, figsize=(9.2, 9.0), gridspec_kw={'height_ratios': [7.0, 5.6], 'hspace': .08})
 s = Sketch(a)
 s.place('Z', 0, 0, nm('Z', 'i'), at=(-.45, .42))
@@ -209,8 +195,6 @@ s.arc('FB', 'off', kind='info', k='26−H+δ', kpos=.4, kside=-1, kdist=.3)
 b.set(xlim=(1.0-6.8, 1.0+6.8), ylim=(-3.4, 2.75))
 save(f, 'petri_b')
 plt.rcParams.update(SANS)
-# UML class diagram: name / attributes / operations compartments, composition
-# (filled diamond at the whole), association and a dashed dependency.
 f,a=plt.subplots(figsize=(10.4,5.6))
 a.set(xlim=(-.1,11.3),ylim=(-1.05,4.75))
 a.axis('off')
@@ -236,7 +220,6 @@ def diamond(x,y,d):
     a.add_patch(plt.Polygon([(x,y),(x+d*.16,y+.09),(x+d*.32,y),(x+d*.16,y-.09)],
                             closed=True,fc=blue,ec=blue,zorder=3))
 def compose(xw,xp,y,mult):
-    # whole at xw, part at xp (horizontal line)
     d=-1 if xw>xp else 1
     diamond(xw,y,d)
     a.plot([xw+d*.32,xp],[y,y],color=blue,lw=1.1)
@@ -250,16 +233,13 @@ class_box(6.6,4.6,2.4,'Relay',['+c: Settings','+P, T: dict','+net: PetriNet','+s
           ['+build()','+run(check, record): dict','+observe(stop)','+check(), balance()'])
 class_box(9.4,4.6,1.85,'Settings',['+high, band: int','+cap_a, cap_b: int','+arrival, spread','+jitter_ab, jitter_bc','+fast: float','+warm, end: float'],[],stereo='«dataclass»')
 class_box(9.4,1.6,1.85,'experiment',[],['+run_case(job)','+run_pilot(j)','+verify()'],stereo='«module»')
-compose(3.35,2.55,4.0,'1..*')     # PetriNet <>-- Place
-compose(3.35,2.55,1.9,'1..*')     # PetriNet <>-- Transition
-compose(6.6,5.95,4.0,'1')         # Relay <>-- PetriNet
-# Transition -- Place: arcs (place, multiplicity)
+compose(3.35,2.55,4.0,'1..*')
+compose(3.35,2.55,1.9,'1..*')
+compose(6.6,5.95,4.0,'1')
 a.plot([1.27,1.27],[2.3,2.86],color=blue,lw=1.1)
 a.text(1.38,2.58,'дуги (P, k)',va='center',size=8.5)
 a.text(1.36,2.70,'*',size=8.5); a.text(1.36,2.33,'*',size=8.5)
-# Relay --> Settings (navigable association)
 a.add_patch(FancyArrowPatch((9.0,4.0),(9.4,4.0),arrowstyle='->',mutation_scale=11,color=blue,lw=1.1))
-# experiment ..> Relay: dependency «create»
 a.add_patch(FancyArrowPatch((9.4,1.0),(7.72,1.45),arrowstyle='->',mutation_scale=11,color=blue,lw=1.1,linestyle='--',
                             connectionstyle='angle,angleA=180,angleB=90'))
 a.text(8.6,.82,'«create»',ha='center',size=8.5,color=blue)

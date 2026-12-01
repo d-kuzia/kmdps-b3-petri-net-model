@@ -1,11 +1,10 @@
-"""Audit the B queue integral and describe the distribution of packet wait times."""
 from math import ceil
 from bisect import bisect_right
 from multiprocessing import Pool
 from model import Relay, Settings
 from experiment import write, OUT, REPS
 
-THIN = 500         # every THIN-th start enters the sample for the chi-square test
+THIN = 500
 
 
 def audit(j):

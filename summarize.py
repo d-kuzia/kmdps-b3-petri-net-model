@@ -1,4 +1,3 @@
-"""Print the key estimates and their replicate-based confidence intervals."""
 from pathlib import Path
 import csv
 from statistics import mean, stdev
@@ -12,7 +11,6 @@ def values(plan,column):
     return [float(row[column]) for row in rows if row['plan']==plan]
 
 def estimate(label,observations):
-    # 0.975 quantile of Student's t with 24 degrees of freedom
     assert len(observations)==25
     half=2.063898562*stdev(observations)/sqrt(len(observations))
     print(f'{label}: {mean(observations):.6f} +/- {half:.6f}')

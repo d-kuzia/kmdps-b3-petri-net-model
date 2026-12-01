@@ -1,8 +1,3 @@
-"""Stochastic Petri net of the B3 packet relay A-B-C; all times in ms.
-
-The net of table 2.2 is described by data (places, arcs, delays, priorities)
-and simulated by the general algorithm in petri.py.
-"""
 from collections import deque
 from dataclasses import dataclass, fields
 from math import inf
@@ -42,7 +37,6 @@ class Relay:
         self.build()
         self.reset_statistics()
 
-    # Net of table 2.2
     def build(self):
         c = self.c
         P = {name: Place(name, mark) for name, mark in [
@@ -52,13 +46,9 @@ class Relay:
             ('D1', 1), ('D2', 1), ('V1', 0), ('V2', 0), ('C', 0),
             ('R0', 1), ('R1', 0), ('Q', 0)]}
         self.P = P
-        # Place Q holds one token per packet waiting in B, so Q >= H is an
-        # informational (test) arc Q -> T_on of multiplicity H, and
-        # Q < H - band  <=>  M(F_B) >= cap_b + 1 - H + band is an informational
-        # arc F_B -> T_off.  Inhibitor arcs are replaced by priorities.
         k_off = c.cap_b + 1 - c.high + c.band
-        self.stamps = [deque(), deque()]     # arrival times of tokens in B_i
-        self.pending = [0., 0.]              # arrival time of the packet in V_i
+        self.stamps = [deque(), deque()]
+        self.pending = [0., 0.]
 
         def bc_delay(i):
             def delay():
@@ -113,7 +103,6 @@ class Relay:
         self.T = {tr.name: tr for tr in T}
         self.net = PetriNet(P.values(), T, conflict_rng=self.route)
 
-    # Statistics collected by callbacks of the transitions
     def reset_statistics(self):
         cfg = self.c
         self.in_a = self.lost_a = self.lost_b = self.out = 0
@@ -123,7 +112,7 @@ class Relay:
         self.count = dict(arrivals=0, loss_a=0, offered_b=0, loss_b=0,
                           deliveries=0)
         self.area_lane = [0., 0.]
-        self.waits = None                    # optional list of (route, wait)
+        self.waits = None
 
     def on_arrival(self):
         self.in_a += 1
@@ -204,13 +193,12 @@ class Relay:
         assert P['R0'].mark + P['R1'].mark == 1
         assert all(len(self.stamps[i]) == P['B' + str(i + 1)].mark
                    for i in range(2))
-        # no enabled transition is left after the entry phase
         assert all(not tr.enabled() for tr in self.net.transitions)
 
     def run(self, check=False, record=None):
         net = self.net
         if net.t == 0 and not any(tr.exits for tr in net.transitions):
-            net.inputs_phase()                # initial entry: g starts
+            net.inputs_phase()
         while net.t < self.c.end:
             stop = min(net.next_event(), self.c.end)
             self.observe(stop)

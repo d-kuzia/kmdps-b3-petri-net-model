@@ -1,5 +1,3 @@
-"""Print fragments of the event protocol: every exit and entry of tokens with
-the marking of buffer B, the controller and the planned exits of BC lines."""
 from dataclasses import replace
 from pathlib import Path
 from model import Relay, Settings
@@ -28,7 +26,6 @@ def protocol(m, start, stop):
 if __name__ == '__main__':
     head = f'{"t, мс":>8s} подія перехід, маркірування після події, заплановані виходи c1, c2'
     out = []
-    # 1. Nominal trajectory, seed 3303: the first switch of the reserve.
     m = Relay(replace(Settings(), warm=0, end=1300), 3303)
     first = []
     m.net.trace = lambda kind, tr, net: (
@@ -40,8 +37,6 @@ if __name__ == '__main__':
     m.run(check=True)
     out += [f'Фрагмент 1. Перше ввімкнення резерву, початкове значення 3303', head]
     out += lines
-    # 2. Prepared state: c1 and c2 finish together at 100 ms, 10 + 10 tokens
-    #    in B, reserve on.
     m = Relay(BASE, 3303)
     state(m, 100., dict(G=0, B1=10, B2=10, F_B=5, D1=0, D2=0, R0=0, R1=1),
           dict(g=[120.], c1=[100.], c2=[100.]), ([90.]*10, [90.]*10))
